@@ -50,4 +50,19 @@ if ($ADMIN->fulltree) {
         30,
         PARAM_INT,
     ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'auth_passkey/rememberloginenabled',
+        get_string('settings:rememberloginenabled', 'auth_passkey'),
+        get_string('settings:rememberloginenabled_help', 'auth_passkey'),
+        1,
+    ));
+
+    $settings->add(new admin_setting_configtext(
+        'auth_passkey/rememberlogindays',
+        get_string('settings:rememberlogindays', 'auth_passkey'),
+        get_string('settings:rememberlogindays_help', 'auth_passkey'),
+        30,
+        PARAM_INT,
+    ));
 }

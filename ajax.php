@@ -72,14 +72,6 @@ function auth_passkey_require_user_access(): void {
 try {
     switch ($action) {
         case 'begin_login':
-            $logintoken = required_param('logintoken', PARAM_RAW_TRIMMED);
-            if (!\core\session\manager::validate_login_token($logintoken)) {
-                auth_passkey_send_json([
-                    'success' => false,
-                    'message' => get_string('error:invalidrequest', 'auth_passkey'),
-                ], 403);
-            }
-
             auth_passkey_send_json([
                 'success' => true,
             ] + $manager->begin_login());

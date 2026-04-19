@@ -57,6 +57,17 @@ class provider implements
             'revoked' => 'privacy:metadata:auth_passkey_credentials:revoked',
         ], 'privacy:metadata:auth_passkey_credentials');
 
+        $collection->add_database_table('auth_passkey_remember_tokens', [
+            'userid' => 'privacy:metadata:auth_passkey_remember_tokens:userid',
+            'selector' => 'privacy:metadata:auth_passkey_remember_tokens:selector',
+            'tokenhash' => 'privacy:metadata:auth_passkey_remember_tokens:tokenhash',
+            'expiresat' => 'privacy:metadata:auth_passkey_remember_tokens:expiresat',
+            'timecreated' => 'privacy:metadata:auth_passkey_remember_tokens:timecreated',
+            'timemodified' => 'privacy:metadata:auth_passkey_remember_tokens:timemodified',
+            'createdfromip' => 'privacy:metadata:auth_passkey_remember_tokens:createdfromip',
+            'useragent' => 'privacy:metadata:auth_passkey_remember_tokens:useragent',
+        ], 'privacy:metadata:auth_passkey_remember_tokens');
+
         $collection->add_user_preference(\auth_passkey\helper::PROMPTPREF,
             'privacy:metadata:preference:promptdismisseduntil');
 

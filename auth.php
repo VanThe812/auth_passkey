@@ -81,12 +81,34 @@ class auth_plugin_passkey extends auth_plugin_base {
     }
 
     /**
+     * Attempt auto-login from a persistent remember cookie before redirecting
+     * to the login page.
+     *
+     * @return void
+     */
+    public function pre_loginpage_hook() {
+        if (isloggedin()) {
+            return;
+        }
+
+        $manager = new \auth_passkey\remember_login_manager();
+        $manager->login_user_from_cookie();
+    }
+
+    /**
      * Hook into the login page for passkey flows.
      *
      * @return void
      */
     public function loginpage_hook() {
         global $PAGE, $SESSION, $errormsg, $errorcode, $frm, $user;
+
+        if (!isloggedin() && $this->should_attempt_remembered_login()) {
+            $remembermanager = new \auth_passkey\remember_login_manager();
+            if ($remembermanager->login_user_from_cookie()) {
+                redirect(core_login_get_return_url());
+            }
+        }
 
         $manager = new \auth_passkey\webauthn_manager();
         $action = optional_param('auth_passkey_action', '', PARAM_ALPHAEXT);
@@ -104,6 +126,10 @@ class auth_plugin_passkey extends auth_plugin_base {
                     'password' => '',
                 ];
             } else {
+                if ($this->has_submitted_password_credentials()) {
+                    return;
+                }
+
                 if (!empty($result['user']) && !empty($result['countfailure'])) {
                     login_attempt_failed($result['user']);
                 }
@@ -152,5 +178,50 @@ class auth_plugin_passkey extends auth_plugin_base {
         }
 
         $SESSION->auth_passkey_prompt_armed = $user->id;
+    }
+
+    /**
+     * Remove the remember token for the current browser when the user logs out.
+     *
+     * @return void
+     */
+    public function prelogout_hook() {
+        $manager = new \auth_passkey\remember_login_manager();
+        $manager->delete_current_cookie_token();
+    }
+
+    /**
+     * Whether the login page should attempt remembered login automatically.
+     *
+     * @return bool
+     */
+    private function should_attempt_remembered_login(): bool {
+        if (!\auth_passkey\remember_login_manager::is_enabled()) {
+            return false;
+        }
+
+        if (data_submitted()) {
+            return false;
+        }
+
+        return optional_param('auth_passkey_action', '', PARAM_ALPHAEXT) === '';
+    }
+
+    /**
+     * Whether the current request also contains a normal username/password
+     * submission that should be allowed to continue if passkey verification
+     * fails because of a stale or duplicated passkey submit.
+     *
+     * @return bool
+     */
+    private function has_submitted_password_credentials(): bool {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            return false;
+        }
+
+        $username = trim((string) optional_param('username', '', PARAM_RAW));
+        $password = (string) optional_param('password', '', PARAM_RAW);
+
+        return $username !== '' && $password !== '';
     }
 }

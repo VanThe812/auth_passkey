@@ -35,6 +35,9 @@ class hook_callbacks {
     public static function after_login_completed(\core_user\hook\after_login_completed $hook): void {
         global $SESSION, $USER;
 
+        $remembermanager = new remember_login_manager();
+        $remembermanager->refresh_cookie_for_user($USER);
+
         if (empty($SESSION->auth_passkey_prompt_armed) || (int) $SESSION->auth_passkey_prompt_armed !== (int) $USER->id) {
             return;
         }
@@ -46,12 +49,42 @@ class hook_callbacks {
     }
 
     /**
+     * Add the setup prompt near the start of the page body.
+     *
+     * This is the preferred render point because many themes always include
+     * standard_top_of_body_html, while some flows may never surface the footer
+     * of the transient login request where the prompt was armed.
+     *
+     * @param \core\hook\output\before_standard_top_of_body_html_generation $hook
+     * @return void
+     */
+    public static function before_standard_top_of_body_html_generation(
+        \core\hook\output\before_standard_top_of_body_html_generation $hook,
+    ): void {
+        self::render_pending_prompt($hook);
+    }
+
+    /**
      * Add the setup prompt when it has been armed by a password login.
      *
      * @param \core\hook\output\before_standard_footer_html_generation $hook
      * @return void
      */
     public static function before_standard_footer_html_generation(
+        \core\hook\output\before_standard_footer_html_generation $hook,
+    ): void {
+        self::render_pending_prompt($hook);
+    }
+
+    /**
+     * Render the prompt on the next eligible HTML page for the current user.
+     *
+     * @param \core\hook\output\before_standard_top_of_body_html_generation|
+     *     \core\hook\output\before_standard_footer_html_generation $hook
+     * @return void
+     */
+    private static function render_pending_prompt(
+        \core\hook\output\before_standard_top_of_body_html_generation |
         \core\hook\output\before_standard_footer_html_generation $hook,
     ): void {
         global $PAGE, $SESSION, $USER;

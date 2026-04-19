@@ -31,6 +31,11 @@ $callbacks = [
         'priority' => 500,
     ],
     [
+        'hook' => \core\hook\output\before_standard_top_of_body_html_generation::class,
+        'callback' => [\auth_passkey\hook_callbacks::class, 'before_standard_top_of_body_html_generation'],
+        'priority' => 0,
+    ],
+    [
         'hook' => \core\hook\output\before_standard_footer_html_generation::class,
         'callback' => [\auth_passkey\hook_callbacks::class, 'before_standard_footer_html_generation'],
         'priority' => 0,

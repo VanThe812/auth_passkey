@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="auth/passkey/db" VERSION="2026040900" COMMENT="XMLDB file for auth/passkey"
+<XMLDB PATH="auth/passkey/db" VERSION="2026042000" COMMENT="XMLDB file for auth/passkey"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -29,6 +29,27 @@
       <INDEXES>
         <INDEX NAME="credentialidhash" UNIQUE="true" FIELDS="credentialidhash"/>
         <INDEX NAME="useridrevoked" UNIQUE="false" FIELDS="userid, revoked"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="auth_passkey_remember_tokens" COMMENT="Persistent remember-login tokens for local users">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="selector" TYPE="char" LENGTH="24" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="tokenhash" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="expiresat" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="createdfromip" TYPE="char" LENGTH="45" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="useragent" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="selector" UNIQUE="true" FIELDS="selector"/>
+        <INDEX NAME="useridexpiresat" UNIQUE="false" FIELDS="userid, expiresat"/>
       </INDEXES>
     </TABLE>
   </TABLES>

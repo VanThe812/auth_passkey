@@ -23,6 +23,8 @@
 
 define(['auth_passkey/utils'], function(utils) {
     let conditionalAbortController = null;
+    let loginAttemptInFlight = false;
+    let loginSubmissionStarted = false;
 
     const createHiddenInput = function(form, name) {
         let input = form.querySelector('input[name="' + name + '"]');
@@ -33,6 +35,13 @@ define(['auth_passkey/utils'], function(utils) {
             form.appendChild(input);
         }
         return input;
+    };
+
+    const removeHiddenInput = function(form, name) {
+        const input = form.querySelector('input[name="' + name + '"]');
+        if (input) {
+            input.remove();
+        }
     };
 
     const postAction = async function(url, params) {
@@ -54,7 +63,14 @@ define(['auth_passkey/utils'], function(utils) {
         }
     };
 
+    const clearPasskeySubmission = function(form) {
+        removeHiddenInput(form, 'auth_passkey_action');
+        removeHiddenInput(form, 'auth_passkey_requestid');
+        removeHiddenInput(form, 'auth_passkey_response');
+    };
+
     const submitCredential = function(form, requestid, credential) {
+        loginSubmissionStarted = true;
         createHiddenInput(form, 'auth_passkey_action').value = 'finish_login';
         createHiddenInput(form, 'auth_passkey_requestid').value = requestid;
         createHiddenInput(form, 'auth_passkey_response').value = JSON.stringify(utils.serializeAssertion(credential));
@@ -62,30 +78,33 @@ define(['auth_passkey/utils'], function(utils) {
     };
 
     const beginPasskeyLogin = async function(config, form, conditional) {
-        const logintoken = form.querySelector('input[name="logintoken"]');
-        if (!logintoken || !logintoken.value) {
-            throw new Error(config.errorMessage);
+        if (loginAttemptInFlight || loginSubmissionStarted) {
+            return;
         }
 
+        loginAttemptInFlight = true;
         const begin = await postAction(config.beginLoginUrl, {
-            action: 'begin_login',
-            logintoken: logintoken.value
+            action: 'begin_login'
         });
-        if (!begin.success) {
-            throw new Error(begin.message || config.errorMessage);
-        }
+        try {
+            if (!begin.success) {
+                throw new Error(begin.message || config.errorMessage);
+            }
 
-        const options = begin.options;
-        utils.recursiveBase64StrToArrayBuffer(options);
-        if (conditional) {
-            conditionalAbortController = new AbortController();
-            options.mediation = 'conditional';
-            options.signal = conditionalAbortController.signal;
-        }
+            const options = begin.options;
+            utils.recursiveBase64StrToArrayBuffer(options);
+            if (conditional) {
+                conditionalAbortController = new AbortController();
+                options.mediation = 'conditional';
+                options.signal = conditionalAbortController.signal;
+            }
 
-        const credential = await navigator.credentials.get(options);
-        if (credential) {
-            submitCredential(form, begin.requestid, credential);
+            const credential = await navigator.credentials.get(options);
+            if (credential && !loginSubmissionStarted) {
+                submitCredential(form, begin.requestid, credential);
+            }
+        } finally {
+            loginAttemptInFlight = false;
         }
     };
 
@@ -105,6 +124,9 @@ define(['auth_passkey/utils'], function(utils) {
             try {
                 await beginPasskeyLogin(config, form, false);
             } catch (error) {
+                if (error && error.name === 'AbortError') {
+                    return;
+                }
                 window.alert(error.message || config.errorMessage);
             }
         });
@@ -116,11 +138,25 @@ define(['auth_passkey/utils'], function(utils) {
         }
     };
 
+    const isVisible = function(element) {
+        return Boolean(element && element.getClientRects().length);
+    };
+
+    const getLoginForm = function() {
+        const forms = Array.from(document.querySelectorAll('form#login, form#login-mobile'));
+        if (!forms.length) {
+            return null;
+        }
+
+        const visible = forms.find(isVisible);
+        return visible || forms[0];
+    };
+
     return {
         init: async function(config) {
             config = typeof config === 'string' ? JSON.parse(config) : config;
 
-            const form = document.getElementById('login');
+            const form = getLoginForm();
             if (!form || !utils.supportsWebAuthn()) {
                 return;
             }
@@ -135,6 +171,9 @@ define(['auth_passkey/utils'], function(utils) {
             form.addEventListener('submit', function() {
                 if (conditionalAbortController) {
                     conditionalAbortController.abort();
+                }
+                if (!loginSubmissionStarted) {
+                    clearPasskeySubmission(form);
                 }
             });
 
